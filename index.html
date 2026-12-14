@@ -42,6 +42,9 @@ label{display:block;margin:12px 0 4px;font-size:14px;font-weight:700;color:#cbd3
 .frame{position:absolute;inset:25% 12%;border:3px solid var(--ac);border-radius:18px;pointer-events:none}
 .scanbar{position:absolute;left:0;right:0;bottom:0;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;background:rgba(0,0,0,.7)}
 .scanbar span{flex:1}.scanbar button{min-height:52px;padding:0 24px;border:0;border-radius:14px;background:var(--ac);font-weight:800;font-size:17px}
+#hw{position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none}
+body.nocam [data-a^=scan],body.nocam [data-a=loteScan]{display:none}
+body.nocam #app::before{content:'Apuntá al código y apretá el gatillo';display:block;text-align:center;font-weight:700;margin:8px 0}
 </style></head>
 <body><header><button id="bk" data-a="go" data-id="home">←</button><h1 id="tt">Pallet Tracking</h1></header>
 <main id="app"></main><div id="toast"></div><input type="file" id="fi" accept="application/json,.json" hidden>
@@ -258,7 +261,7 @@ function hwScan(code,el,val){
  else if(s==='lote')addCode(code);
  else onInfo(code)}
 document.addEventListener('keydown',e=>{
- if(V.s==='cfg')return;
+ if(V.s==='cfg'||e.target.id==='hw')return;
  const el=e.target;clearTimeout(kt);
  if(e.timeStamp-K.t>80)K.b='';
  if(e.key==='Enter'||e.key==='Tab'){
@@ -275,6 +278,16 @@ document.addEventListener('keydown',e=>{
  if(ch==='\x1d'||!isTxt(el))e.preventDefault();
  // por si DataWedge no manda ENTER al final
  kt=setTimeout(()=>{if(K.b.length>=6&&!isTxt(K.el)){const b=K.b;K.b='';hwScan(b,K.el,null)}},150)},true);
+
+// campo invisible que recibe la lectura aunque no haya ningún campo tocado (sin abrir el teclado)
+const hw=document.createElement('input');hw.id='hw';hw.setAttribute('inputmode','none');hw.autocomplete='off';document.body.append(hw);
+let ht;const flush=()=>{clearTimeout(ht);const v=hw.value;hw.value='';if(v.trim().length>=3&&V.s!=='cfg')hwScan(v,null,null);arm()};
+const arm=()=>{const a=document.activeElement;if(V.s==='cfg'){if(a===hw)hw.blur()}else if(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))hw.focus({preventScroll:true})};
+hw.addEventListener('input',()=>{clearTimeout(ht);ht=setTimeout(flush,300)});
+hw.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();flush()}else if(e.ctrlKey&&(e.key===']'||e.code==='BracketRight')){e.preventDefault();hw.value+='\x1d'}});
+document.addEventListener('click',()=>setTimeout(arm,0));setInterval(arm,500);
+// si el equipo no tiene cámara, se ocultan los botones de cámara
+navigator.mediaDevices?.enumerateDevices().then(d=>{if(!d.some(x=>x.kind==='videoinput'))document.body.classList.add('nocam')}).catch(()=>{});
 
 // ---- eventos ----
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a])A[b.dataset.a](b.dataset.id,b)});
